@@ -8,6 +8,11 @@ from typing import Any, Protocol
 from app.generation.citation_builder import build_citations
 from app.retrieval import RetrievedChunk
 
+NO_CONTEXT_ANSWER = (
+    "No relevant authorized context was found in the indexed documents. "
+    "Please verify ingestion, metadata filters, role access, or document coverage."
+)
+
 
 @dataclass(frozen=True)
 class GeneratedAnswer:
@@ -48,6 +53,9 @@ class OpenAIAnswerGenerator:
         selected_chunks: list[RetrievedChunk],
         conflicts_detected: bool,
     ) -> GeneratedAnswer:
+        if not selected_chunks:
+            return _no_context_answer(conflicts_detected)
+
         for attempt in range(1, self.max_retries + 1):
             try:
                 response = self.client.responses.create(
@@ -133,13 +141,7 @@ class MockAnswerGenerator:
         conflicts_detected: bool,
     ) -> GeneratedAnswer:
         if not selected_chunks:
-            return GeneratedAnswer(
-                answer="The requested answer is not available in the authorized context.",
-                recommended_steps=[],
-                sources=[],
-                confidence="low",
-                conflicts_detected=conflicts_detected,
-            )
+            return _no_context_answer(conflicts_detected)
 
         excerpts = [chunk.document[:240].strip() for chunk in selected_chunks[:2]]
         answer = (
@@ -175,4 +177,14 @@ def _normalize_answer(
         sources=sources if isinstance(sources, list) else build_citations(selected_chunks),
         confidence=confidence,
         conflicts_detected=bool(payload.get("conflicts_detected", conflicts_detected)),
+    )
+
+
+def _no_context_answer(conflicts_detected: bool) -> GeneratedAnswer:
+    return GeneratedAnswer(
+        answer=NO_CONTEXT_ANSWER,
+        recommended_steps=[],
+        sources=[],
+        confidence="low",
+        conflicts_detected=conflicts_detected,
     )

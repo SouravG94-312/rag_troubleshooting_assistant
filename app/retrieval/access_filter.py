@@ -1,6 +1,5 @@
-"""Build Chroma-compatible metadata filters for authorized retrieval."""
+"""Build the initial broad Chroma metadata filter."""
 
-import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,42 +21,14 @@ def build_access_filter(
     signals: QuerySignals | None = None,
     doc_status: str | None = "active",
 ) -> dict[str, Any]:
-    """Build a Chroma `where` filter from access context and query signals."""
-    signals = signals or QuerySignals()
-    allowed_regions = list(dict.fromkeys([user_context.region, "GLOBAL"]))
-    conditions: list[dict[str, Any]] = [
-        {_role_metadata_key(user_context.role): {"$eq": True}},
-        {"region": {"$in": allowed_regions}},
-    ]
+    """Filter only by status; role and query metadata are applied in Python.
+
+    Region is intentionally not required here because older/PoC chunks may not
+    contain region metadata. Query signals remain available for reranking.
+    """
+    conditions: list[dict[str, Any]] = []
     if doc_status:
         conditions.append({"doc_status": {"$eq": doc_status}})
-
-    optional_filters = {
-        "model": signals.model,
-        "year": signals.year,
-        "fault_code": signals.fault_code,
-        "part_number": signals.part_number,
-    }
-    conditions.extend(
-        {field: {"$eq": value}}
-        for field, value in optional_filters.items()
-        if value is not None
-    )
-    intent_chunk_types = {
-        "troubleshooting": ["procedure"],
-        "warranty": ["heading"],
-        "fault_code": ["fault_code"],
-        "parts_lookup": ["table_row", "table_summary"],
-    }
-    if signals.intent in intent_chunk_types:
-        conditions.append(
-            {"chunk_type": {"$in": intent_chunk_types[signals.intent]}}
-        )
-    return {"$and": conditions}
-
-
-def _role_metadata_key(role: str) -> str:
-    normalized = re.sub(r"[^a-z0-9]+", "_", role.lower()).strip("_")
-    if not normalized:
-        raise ValueError("User role must contain at least one letter or number.")
-    return f"role_{normalized}"
+    if not conditions:
+        return {}
+    return conditions[0] if len(conditions) == 1 else {"$and": conditions}

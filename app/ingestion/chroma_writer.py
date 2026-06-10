@@ -88,6 +88,9 @@ def _prepare_metadata(chunk: dict[str, Any]) -> dict[str, str | int | float | bo
             continue
         if key == "access_roles":
             roles = value if isinstance(value, list) else str(value).split(",")
+            prepared["access_roles"] = ", ".join(
+                str(role).strip() for role in roles if str(role).strip()
+            )
             for role in roles:
                 normalized_role = _metadata_key(str(role))
                 if normalized_role:

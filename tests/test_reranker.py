@@ -97,3 +97,27 @@ def test_metadata_and_keyword_matches_reward_exact_part_number() -> None:
     assert reranked[0].chunk_id == "match"
     assert reranked[0].metadata_match > reranked[1].metadata_match
     assert reranked[0].keyword_match > reranked[1].keyword_match
+
+
+def test_fault_code_intent_prefers_fault_code_chunk_over_policy() -> None:
+    user = UserContext("user-1", "technician", "US", "dealer-1")
+    query = "My Actros 2023 is showing FC-1024."
+    signals = analyze_query(query)
+    chunks = [
+        RetrievedChunk(
+            "policy",
+            "Powertrain policy text.",
+            {"chunk_type": "heading", "region": "US", "doc_status": "active"},
+            0.1,
+        ),
+        RetrievedChunk(
+            "fault",
+            "Fault-code diagnostic procedure.",
+            {"chunk_type": "fault_code", "region": "GLOBAL", "doc_status": "active"},
+            0.5,
+        ),
+    ]
+
+    reranked = rerank_chunks(chunks, query, signals, user)
+
+    assert reranked[0].chunk_id == "fault"

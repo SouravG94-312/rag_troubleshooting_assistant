@@ -53,16 +53,29 @@ def _metadata_match(
     ]
     present = [(field, value) for field, value in comparisons if value is not None]
     if not present:
-        return 0.5
+        base_score = 0.5
+    else:
+        matches = 0.0
+        for field, expected in present:
+            actual = chunk.metadata.get(field)
+            if field == "region" and actual == "GLOBAL":
+                matches += 0.75
+            elif str(actual).lower() == str(expected).lower():
+                matches += 1.0
+        base_score = matches / len(present)
 
-    matches = 0.0
-    for field, expected in present:
-        actual = chunk.metadata.get(field)
-        if field == "region" and actual == "GLOBAL":
-            matches += 0.75
-        elif str(actual).lower() == str(expected).lower():
-            matches += 1.0
-    return matches / len(present)
+    intent_chunk_types = {
+        "troubleshooting": {"procedure"},
+        "warranty": {"heading"},
+        "fault_code": {"fault_code"},
+        "parts_lookup": {"table_row", "table_summary"},
+    }
+    expected_chunk_types = intent_chunk_types.get(signals.intent)
+    if not expected_chunk_types:
+        return base_score
+    if chunk.metadata.get("chunk_type") in expected_chunk_types:
+        return max(base_score, 0.85)
+    return base_score * 0.5
 
 
 def _keyword_match(chunk: RetrievedChunk, query: str, signals: QuerySignals) -> float:

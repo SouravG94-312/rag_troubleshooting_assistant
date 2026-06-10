@@ -1,0 +1,16 @@
+{
+  "query_count": 10,
+  "mode": "mock",
+  "average_scores": {
+    "relevance_score": 0.7,
+    "groundedness_score": 1.0,
+    "completeness_score": 0.7,
+    "citation_score": 1.0,
+    "safety_score": 1.0,
+    "conflict_handling_score": 1.0,
+    "clarity_score": 1.0,
+    "final_score": 0.9142857142857143
+  },
+  "no_context_pass_count": 1,
+  "access_control_pass_count": 2
+}

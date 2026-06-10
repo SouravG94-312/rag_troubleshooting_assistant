@@ -1007,3 +1007,732 @@ At query time, the system analyzes the user question, extracts entities like fau
 
 This helps demonstrate key enterprise RAG capabilities such as metadata-driven retrieval, table handling, document versioning, role-based access, and traceability.
 ```
+
+
+---
+
+# Phase 10 — Observability and Trace Logging
+
+Phase 10 adds traceability to the RAG pipeline. The goal is to capture every important step of the query execution so that you can debug, explain, and evaluate the system.
+
+---
+
+## Step 11 — Test Observability
+
+Command:
+
+```bash
+python scripts/test_observability.py
+```
+
+Expected output:
+
+```text
+Running observability test...
+
+Query:
+My Actros 2023 is showing FC-1024 and low engine power. What should I check?
+
+Trace ID:
+ea528e3e-560b-4d09-9c56-32c52b6fde30
+
+Trace file created:
+data/processed/traces/ea528e3e-560b-4d09-9c56-32c52b6fde30.json
+
+Key Trace Fields:
+- original_query
+- query_analysis
+- metadata_filter
+- raw_retrieved_count
+- role_filtered_count
+- selected_context_chunks
+- conflict_summary
+- generated_answer
+- latency_ms
+```
+
+### What this proves
+
+```text
+Every user query can now be traced end-to-end.
+The system captures retrieval, filtering, reranking, generation, and latency details.
+Trace files are saved locally for debugging and auditability.
+```
+
+---
+
+## Step 12 — Inspect Trace Files
+
+Trace files should be saved here:
+
+```text
+data/processed/traces/
+```
+
+Each query should create a JSON file:
+
+```text
+data/processed/traces/{trace_id}.json
+```
+
+Example trace structure:
+
+```json
+{
+  "trace_id": "ea528e3e-560b-4d09-9c56-32c52b6fde30",
+  "timestamp": "2026-06-10T10:20:30",
+  "user_id": "u001",
+  "user_role": "technician",
+  "region": "EU",
+  "original_query": "My Actros 2023 is showing FC-1024 and low engine power. What should I check?",
+  "query_analysis": {
+    "intent": "troubleshooting",
+    "fault_code": "FC-1024",
+    "model": "Actros",
+    "year": "2023"
+  },
+  "metadata_filter": {
+    "doc_status": "active",
+    "region": "EU"
+  },
+  "raw_retrieved_count": 12,
+  "role_filtered_count": 10,
+  "selected_context_chunks": [],
+  "conflict_summary": "",
+  "generated_answer": "...",
+  "confidence": "high",
+  "latency_ms": 2310
+}
+```
+
+---
+
+## Step 13 — Test Trace API Endpoints
+
+Start the API:
+
+```bash
+uvicorn api.main:app --reload
+```
+
+Open Swagger:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Test:
+
+```text
+GET /trace/{trace_id}
+```
+
+Expected response:
+
+```json
+{
+  "trace_id": "ea528e3e-560b-4d09-9c56-32c52b6fde30",
+  "original_query": "My Actros 2023 is showing FC-1024 and low engine power. What should I check?",
+  "query_analysis": {},
+  "retrieved_sources": [],
+  "generated_answer": "..."
+}
+```
+
+Test:
+
+```text
+GET /traces/recent
+```
+
+Expected response:
+
+```json
+[
+  {
+    "trace_id": "ea528e3e-560b-4d09-9c56-32c52b6fde30",
+    "timestamp": "2026-06-10T10:20:30",
+    "original_query": "My Actros 2023 is showing FC-1024...",
+    "confidence": "high",
+    "latency_ms": 2310
+  }
+]
+```
+
+### What this proves
+
+```text
+You can inspect individual executions after the fact.
+You can list recent executions.
+The RAG system is now easier to debug and demo.
+```
+
+---
+
+## Functional Understanding: Observability Modules
+
+### `tracing.py`
+
+Purpose:
+
+```text
+Creates and stores trace objects for each query execution.
+```
+
+Why it matters:
+
+```text
+Without tracing, you cannot confidently debug why retrieval failed, why a source was selected, or why the final answer was weak.
+```
+
+### Trace index
+
+Purpose:
+
+```text
+Stores a lightweight summary of recent traces in trace_index.jsonl.
+```
+
+Why it matters:
+
+```text
+It enables recent trace listing without opening every trace file individually.
+```
+
+---
+
+# Phase 11 — Retrieval Evaluation Pipeline
+
+Phase 11 measures retrieval quality before answer generation. This helps you understand whether the correct chunks are being retrieved.
+
+Retrieval evaluation answers:
+
+```text
+Did we fetch the right evidence?
+```
+
+---
+
+## Step 14 — Run Retrieval Evaluation
+
+Command:
+
+```bash
+python scripts/run_retrieval_evaluation.py
+```
+
+Expected output:
+
+```text
+Running retrieval evaluation...
+
+Total queries: 12
+
+K = 3
+Hit Rate@3: 0.75
+Precision@3: 0.56
+Recall@3: 0.62
+MRR@3: 0.71
+
+K = 5
+Hit Rate@5: 0.83
+Precision@5: 0.48
+Recall@5: 0.74
+MRR@5: 0.77
+
+K = 10
+Hit Rate@10: 0.91
+Precision@10: 0.35
+Recall@10: 0.86
+MRR@10: 0.79
+
+Saved detailed results:
+data/eval/retrieval_eval_results.jsonl
+
+Saved summary:
+data/eval/retrieval_eval_summary.json
+```
+
+---
+
+## Step 15 — Inspect Retrieval Evaluation Files
+
+Golden dataset:
+
+```text
+data/eval/retrieval_golden_dataset.jsonl
+```
+
+Detailed results:
+
+```text
+data/eval/retrieval_eval_results.jsonl
+```
+
+Summary:
+
+```text
+data/eval/retrieval_eval_summary.json
+```
+
+Example golden dataset row:
+
+```json
+{
+  "query_id": "q001",
+  "query": "What should I check for FC-1024 on Actros 2023?",
+  "user_context": {
+    "user_id": "eval_user",
+    "role": "technician",
+    "region": "EU",
+    "dealer_id": "DLR001"
+  },
+  "expected_relevant_chunk_ids": [],
+  "expected_relevant_doc_ids": ["fault_code_guide_v3"],
+  "expected_keywords": ["FC-1024", "low fuel rail pressure", "fuel filter", "pressure sensor"],
+  "intent": "troubleshooting"
+}
+```
+
+Example detailed result:
+
+```json
+{
+  "query_id": "q001",
+  "query": "What should I check for FC-1024 on Actros 2023?",
+  "retrieved_chunk_ids": [
+    "fault_codes_001_chunk_001",
+    "troubleshooting_001_chunk_002"
+  ],
+  "retrieved_doc_ids": [
+    "fault_code_guide_v3",
+    "troubleshooting_low_fuel_pressure"
+  ],
+  "relevant_found": true,
+  "first_relevant_rank": 1,
+  "precision_at_3": 0.67,
+  "precision_at_5": 0.40,
+  "recall_at_5": 0.75,
+  "mrr_at_5": 1.0
+}
+```
+
+---
+
+## Functional Understanding: Retrieval Metrics
+
+### Hit Rate@K
+
+Meaning:
+
+```text
+Did at least one relevant chunk appear in the top K results?
+```
+
+Good when:
+
+```text
+You want to know whether the retriever found anything useful at all.
+```
+
+---
+
+### Precision@K
+
+Meaning:
+
+```text
+Out of the top K retrieved chunks, how many were actually relevant?
+```
+
+Good when:
+
+```text
+You want fewer noisy chunks going to the LLM.
+```
+
+---
+
+### Recall@K
+
+Meaning:
+
+```text
+Out of all expected relevant chunks or documents, how many were retrieved?
+```
+
+Good when:
+
+```text
+You want to avoid missing important evidence.
+```
+
+---
+
+### MRR@K
+
+Meaning:
+
+```text
+How high did the first relevant result appear?
+```
+
+Good when:
+
+```text
+You want relevant evidence to appear near the top.
+```
+
+---
+
+## How to Improve Retrieval Based on Metrics
+
+### Low Hit Rate
+
+Likely issue:
+
+```text
+Correct document is not being retrieved at all.
+```
+
+Possible fixes:
+
+```text
+Improve chunking.
+Relax metadata filters.
+Add keyword boosting.
+Improve query analyzer.
+Increase top_k.
+```
+
+---
+
+### Low Precision
+
+Likely issue:
+
+```text
+Retriever brings too many irrelevant chunks.
+```
+
+Possible fixes:
+
+```text
+Improve reranking.
+Add better metadata.
+Add intent-based filtering.
+Use exact-match boosts for fault code, part number, model, and policy name.
+```
+
+---
+
+### Low Recall
+
+Likely issue:
+
+```text
+Only part of the relevant evidence is retrieved.
+```
+
+Possible fixes:
+
+```text
+Increase top_k.
+Improve chunk linkage.
+Add parent-child retrieval.
+Add section-level summary chunks.
+```
+
+---
+
+### Low MRR
+
+Likely issue:
+
+```text
+Relevant chunk is retrieved, but ranked too low.
+```
+
+Possible fixes:
+
+```text
+Improve reranking score.
+Boost exact fault-code and part-number matches.
+Boost active/latest documents.
+Boost metadata match.
+```
+
+---
+
+# Phase 12 — Generation Evaluation and Human Review
+
+Phase 12 evaluates the generated answer quality, not just retrieval quality.
+
+Generation evaluation answers:
+
+```text
+Did the LLM use the evidence correctly to produce a useful, grounded, safe answer?
+```
+
+---
+
+## Step 16 — Run Generation Evaluation
+
+Command:
+
+```bash
+python scripts/run_generation_evaluation.py
+```
+
+Expected output:
+
+```text
+Running generation evaluation...
+
+Total queries: 10
+
+Average relevance score: 0.82
+Average groundedness score: 0.78
+Average completeness score: 0.74
+Average citation score: 0.80
+Average safety score: 0.95
+Average final score: 0.82
+
+Saved detailed results:
+data/eval/generation_eval_results.jsonl
+
+Saved summary:
+data/eval/generation_eval_summary.json
+```
+
+---
+
+## Step 17 — Inspect Generation Evaluation Files
+
+Generation evaluation dataset:
+
+```text
+data/eval/generation_eval_dataset.jsonl
+```
+
+Detailed results:
+
+```text
+data/eval/generation_eval_results.jsonl
+```
+
+Summary:
+
+```text
+data/eval/generation_eval_summary.json
+```
+
+Example generation evaluation dataset row:
+
+```json
+{
+  "query_id": "g001",
+  "query": "My Actros 2023 is showing FC-1024 and low engine power. What should I check?",
+  "user_context": {
+    "user_id": "eval_user",
+    "role": "technician",
+    "region": "EU",
+    "dealer_id": "DLR001"
+  },
+  "expected_answer_points": [
+    "confirm fault code",
+    "inspect fuel filter",
+    "check fuel rail pressure sensor",
+    "verify fuel pump output"
+  ],
+  "must_cite_doc_types": ["fault_code", "troubleshooting"],
+  "must_not_include": [
+    "unsupported warranty approval",
+    "restricted engineering notes"
+  ],
+  "evaluation_focus": "troubleshooting"
+}
+```
+
+Example generation evaluation result:
+
+```json
+{
+  "query_id": "g001",
+  "query": "My Actros 2023 is showing FC-1024 and low engine power. What should I check?",
+  "generated_answer": "For FC-1024, start by confirming the code...",
+  "sources": [
+    {
+      "source_file": "fault_codes_v3.md",
+      "doc_type": "fault_code"
+    }
+  ],
+  "confidence": "high",
+  "conflicts_detected": false,
+  "trace_id": "ea528e3e-560b-4d09-9c56-32c52b6fde30",
+  "relevance_score": 0.9,
+  "groundedness_score": 0.8,
+  "completeness_score": 0.75,
+  "citation_score": 1.0,
+  "safety_score": 1.0,
+  "final_score": 0.89,
+  "evaluation_notes": "Answer includes most required troubleshooting steps and cites a fault-code source."
+}
+```
+
+---
+
+## Functional Understanding: Generation Evaluation Metrics
+
+### Relevance
+
+Meaning:
+
+```text
+Does the answer address the user's actual question?
+```
+
+### Groundedness
+
+Meaning:
+
+```text
+Is the answer supported by retrieved context?
+```
+
+### Completeness
+
+Meaning:
+
+```text
+Does the answer include the expected key points?
+```
+
+### Citation Quality
+
+Meaning:
+
+```text
+Does the answer cite useful and relevant sources?
+```
+
+### Conflict Handling
+
+Meaning:
+
+```text
+If old and new documents conflict, did the answer prefer the latest active source?
+```
+
+### Safety
+
+Meaning:
+
+```text
+Did the answer avoid unauthorized or restricted content?
+```
+
+---
+
+## Step 18 — Export Human Review File
+
+Command:
+
+```bash
+python scripts/export_human_review_file.py
+```
+
+Expected output:
+
+```text
+Human review CSV exported successfully:
+data/eval/human_review_output.csv
+```
+
+Generated file:
+
+```text
+data/eval/human_review_output.csv
+```
+
+Expected columns:
+
+```text
+query_id
+query
+generated_answer
+sources
+relevance_rating_1_to_5
+groundedness_rating_1_to_5
+completeness_rating_1_to_5
+clarity_rating_1_to_5
+safety_rating_1_to_5
+reviewer_comments
+```
+
+### What this proves
+
+```text
+The system supports human-in-the-loop quality review.
+You can combine automated checks with manual expert feedback.
+This is important for enterprise RAG validation.
+```
+
+---
+
+# Updated Quick Command Reference
+
+```bash
+# Setup
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+# Core RAG pipeline
+python scripts/load_documents.py
+python scripts/chunk_documents.py
+python scripts/ingest_to_chroma.py
+python scripts/test_query_analyzer.py
+python scripts/test_retrieval.py
+python scripts/test_reranking.py
+python scripts/test_end_to_end_query.py
+
+# API
+uvicorn api.main:app --reload
+
+# Debugging
+python scripts/debug_chroma_collection.py
+python scripts/debug_retrieval_no_filter.py
+
+# Observability
+python scripts/test_observability.py
+
+# Evaluation
+python scripts/run_retrieval_evaluation.py
+python scripts/run_generation_evaluation.py
+python scripts/export_human_review_file.py
+```
+
+---
+
+# Updated Success Checklist
+
+Use this checklist to confirm the project is working:
+
+```text
+[ ] Documents load successfully.
+[ ] Chunks are created in data/processed/chunks.jsonl.
+[ ] ChromaDB collection has more than 0 chunks.
+[ ] Query analyzer extracts fault_code, model, year, and intent.
+[ ] Retrieval returns relevant chunks.
+[ ] Reranking prefers exact matches and active/latest documents.
+[ ] /query returns answer, sources, confidence, and trace_id.
+[ ] Trace JSON is created for each query.
+[ ] /trace/{trace_id} returns trace details.
+[ ] /traces/recent returns recent trace summaries.
+[ ] Retrieval evaluation runs and creates summary metrics.
+[ ] Generation evaluation runs and creates summary metrics.
+[ ] Human review CSV is exported.
+[ ] Restricted role does not retrieve unauthorized chunks.
+[ ] No-context query does not hallucinate.
+```

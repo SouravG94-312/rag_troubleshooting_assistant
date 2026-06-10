@@ -37,3 +37,6 @@ def test_query_endpoint_returns_structured_response() -> None:
     assert response.status_code == 200
     assert response.json()["answer"] == "Grounded answer"
     assert response.json()["retrieved_sources"] == [{"chunk_id": "authorized-chunk"}]
+    assert response.json()["raw_retrieved_count"] == 0
+    assert response.json()["role_filtered_count"] == 0
+    assert response.json()["final_context_count"] == 0

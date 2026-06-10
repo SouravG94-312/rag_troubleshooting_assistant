@@ -68,6 +68,7 @@ def test_read_chunks_and_upsert_in_batches(tmp_path: Path) -> None:
     assert collection.calls[0]["metadatas"][0]["heading_path"] == '["Guide", "Section 0"]'
     assert collection.calls[0]["metadatas"][0]["role_technician"] is True
     assert collection.calls[0]["metadatas"][0]["role_service_advisor"] is True
+    assert collection.calls[0]["metadatas"][0]["access_roles"] == "technician, service_advisor"
     assert collection.calls[0]["metadatas"][0]["region"] == "GLOBAL"
     assert collection.calls[0]["metadatas"][0]["doc_status"] == "active"
     assert collection.calls[0]["metadatas"][0]["year"] == 2023

@@ -5,3 +5,6 @@ __pycache__/
 *.py[cod]
 data/chroma/
 data/chroma_mock/
+data/processed/traces/*.json
+data/processed/traces/trace_index.jsonl
+!data/processed/traces/.gitkeep

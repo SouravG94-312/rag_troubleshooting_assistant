@@ -1,6 +1,7 @@
 """Tests for grounded prompt, citations, and mock answer generation."""
 
-from app.generation import MockAnswerGenerator, build_citation, build_rag_prompt
+from app.generation import MockAnswerGenerator, OpenAIAnswerGenerator, build_citation, build_rag_prompt
+from app.generation.answer_generator import NO_CONTEXT_ANSWER
 from app.retrieval import RetrievedChunk, UserContext
 
 
@@ -41,3 +42,11 @@ def test_citation_and_mock_answer_are_structured() -> None:
     assert answer.sources[0]["chunk_id"] == "chunk-1"
     assert answer.conflicts_detected is True
     assert answer.confidence == "high"
+
+
+def test_no_context_uses_exact_grounded_fallback() -> None:
+    answer = MockAnswerGenerator().generate("prompt", [], False)
+
+    assert answer.answer == NO_CONTEXT_ANSWER
+    assert answer.recommended_steps == []
+    assert answer.sources == []
