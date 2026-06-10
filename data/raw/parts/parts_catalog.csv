@@ -1,0 +1,6 @@
+part_number,part_name,make,model,year,system,compatible_models
+NSM-FPR-2210,Fuel Pump Relay,Northstar Motors,Vela,2022,engine,"Vela 2020-2024; Astra 2021-2023"
+NSM-CKP-2204,Crankshaft Position Sensor,Northstar Motors,Vela,2022,engine,"Vela 2020-2024"
+ARB-BR-2108,Front Brake Rotor,Arbor Automotive,Trailwind,2021,brakes,"Trailwind 2019-2023"
+ARB-BP-2112,Front Brake Pad Set,Arbor Automotive,Trailwind,2021,brakes,"Trailwind 2019-2023; Ridgeway 2020-2022"
+ARB-WSS-1907,Left-Front Wheel Speed Sensor,Arbor Automotive,Trailwind,2021,brakes,"Trailwind 2019-2023"

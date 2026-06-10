@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document_metadata_schema.json",
+  "title": "Automotive RAG Document Metadata",
+  "description": "Metadata stored alongside automotive documents and chunks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "doc_id",
+    "doc_type",
+    "title",
+    "doc_status",
+    "access_roles",
+    "source_file"
+  ],
+  "properties": {
+    "doc_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "doc_type": {
+      "type": "string",
+      "enum": ["troubleshooting", "warranty_policy", "fault_code", "parts"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "make": {
+      "type": ["string", "null"]
+    },
+    "model": {
+      "type": ["string", "null"]
+    },
+    "year": {
+      "type": ["integer", "null"],
+      "minimum": 1900,
+      "maximum": 2100
+    },
+    "system": {
+      "type": ["string", "null"]
+    },
+    "part_number": {
+      "type": ["string", "null"]
+    },
+    "fault_code": {
+      "type": ["string", "null"]
+    },
+    "region": {
+      "type": ["string", "null"]
+    },
+    "version": {
+      "type": ["string", "null"]
+    },
+    "effective_date": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "expiry_date": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "doc_status": {
+      "type": "string",
+      "enum": ["active", "outdated", "draft", "archived"]
+    },
+    "access_roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "source_file": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
